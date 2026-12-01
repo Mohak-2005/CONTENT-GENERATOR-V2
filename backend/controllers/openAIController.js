@@ -304,33 +304,51 @@ const generateByProvider = async (provider, apiKey, fullPrompt) => {
  */
 const resolveGenerationConfig = (userFound) => {
   if (userFound?.aiProvider === "pollinations") {
-    return { provider: "pollinations", apiKey: "" };
+    return { provider: "pollinations", apiKey: "", keySource: "pollinations" };
   }
 
   if (userFound?.customApiKey?.trim()) {
     const apiKey = userFound.customApiKey.trim();
     const provider = detectProviderFromKey(apiKey, userFound.aiProvider);
-    return { provider, apiKey };
+    return { provider, apiKey, keySource: "settings" };
   }
 
   if (process.env.OPENAI_API_KEY?.trim()) {
-    return { provider: "openai", apiKey: process.env.OPENAI_API_KEY.trim() };
+    return {
+      provider: "openai",
+      apiKey: process.env.OPENAI_API_KEY.trim(),
+      keySource: "env",
+    };
   }
   if (process.env.GEMINI_API_KEY?.trim()) {
-    return { provider: "gemini", apiKey: process.env.GEMINI_API_KEY.trim() };
+    return {
+      provider: "gemini",
+      apiKey: process.env.GEMINI_API_KEY.trim(),
+      keySource: "env",
+    };
   }
   if (process.env.GROQ_API_KEY?.trim()) {
-    return { provider: "groq", apiKey: process.env.GROQ_API_KEY.trim() };
+    return {
+      provider: "groq",
+      apiKey: process.env.GROQ_API_KEY.trim(),
+      keySource: "env",
+    };
   }
   if (process.env.HF_API_TOKEN?.trim()) {
-    return { provider: "huggingface", apiKey: process.env.HF_API_TOKEN.trim() };
+    return {
+      provider: "huggingface",
+      apiKey: process.env.HF_API_TOKEN.trim(),
+      keySource: "env",
+    };
   }
 
-  return { provider: "pollinations", apiKey: "" };
+  return { provider: "pollinations", apiKey: "", keySource: "pollinations" };
 };
 
 // Content Generation Controller
 const openAIController = asyncHandler(async (req, res) => {
+  let activeProvider = "unknown";
+  let activeKeySource = "unknown";
   try {
     const { prompt, title, contentId, previousContent, changeInstructions } =
       req.body;
@@ -346,7 +364,9 @@ const openAIController = asyncHandler(async (req, res) => {
       ? await User.findById(req.user._id)
       : null;
 
-    const { provider, apiKey } = resolveGenerationConfig(userFound);
+    const { provider, apiKey, keySource } = resolveGenerationConfig(userFound);
+    activeProvider = provider;
+    activeKeySource = keySource;
 
     const fullPrompt =
       changeInstructions && previousContent
@@ -401,10 +421,12 @@ const openAIController = asyncHandler(async (req, res) => {
       error?.response?.data?.message ||
       error?.message ||
       "Something went wrong generating content";
-    console.error("AI GENERATION ERROR:", errMsg);
+    console.error(`AI GENERATION ERROR (${activeProvider} via ${activeKeySource}):`, errMsg);
     res.status(error?.status || error?.response?.status || 500).json({
       success: false,
-      message: errMsg,
+      provider: activeProvider,
+      keySource: activeKeySource,
+      message: `[${activeProvider} / ${activeKeySource}] ${errMsg}`,
     });
   }
 });
