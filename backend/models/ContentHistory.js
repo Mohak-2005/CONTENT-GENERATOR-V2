@@ -8,6 +8,11 @@ const historySchema = new mongoose.Schema(
       ref: "User",
     },
 
+    title: {
+      type: String,
+      default: "",
+    },
+
     content: {
       type: String,
       required: true,

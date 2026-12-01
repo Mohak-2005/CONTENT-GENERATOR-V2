@@ -8,6 +8,7 @@ import "./index.css";
 import App from "./App";
 import reportWebVitals from "./reportWebVitals";
 import { AuthProvider } from "./AuthContext/AuthContext";
+import { ThemeProvider } from "./ThemeContext/ThemeContext";
 //Stripe configuration
 const stripePromise = loadStripe(
   "pk_test_51LVGZED8n0ExDwA4ocq21Al6QdhH7mgu9wk26r0mOCAB1n4dYb8CwepGCH6BvQvggiyLogZjxQsSHNHrxPUoaha200iDWOiYVW"
@@ -25,11 +26,13 @@ const queryClient = new QueryClient();
 root.render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <Elements stripe={stripePromise} options={options}>
-          <App />
-        </Elements>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <Elements stripe={stripePromise} options={options}>
+            <App />
+          </Elements>
+        </AuthProvider>
+      </ThemeProvider>
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
   </React.StrictMode>

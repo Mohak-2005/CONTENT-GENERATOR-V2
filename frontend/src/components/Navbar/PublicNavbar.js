@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { Dialog } from "@headlessui/react";
-import { Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
-import { FaCreativeCommonsShare } from "react-icons/fa6";
+import {
+  Bars3Icon,
+  XMarkIcon,
+  SunIcon,
+  MoonIcon,
+} from "@heroicons/react/24/outline";
+import falconLogo from "../../assets/falcon-logo.png";
 import { Link } from "react-router-dom";
+import { useTheme } from "../../ThemeContext/ThemeContext";
 const navigation = [
   { name: "Home", href: "/" },
   { name: "Features", href: "/features" },
@@ -12,6 +18,7 @@ const navigation = [
 
 export default function PublicNavbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isDark, toggleTheme } = useTheme();
 
   return (
     <>
@@ -23,8 +30,15 @@ export default function PublicNavbar() {
           >
             <div className="flex lg:flex-1">
               {/* Logo */}
-              <Link to="/" className="text-white">
-                <FaCreativeCommonsShare className="h-10 w-10" />
+              <Link to="/" className="flex items-center gap-2.5 text-white">
+                <img
+                  src={falconLogo}
+                  alt="Falcon AI Blog Generator"
+                  className="h-10 w-10 rounded-full object-cover ring-2 ring-amber-400/60"
+                />
+                <span className="font-bold text-sm sm:text-base tracking-tight">
+                  Falcon AI Blog Generator
+                </span>
               </Link>
             </div>
             <div className="flex lg:hidden">
@@ -48,7 +62,20 @@ export default function PublicNavbar() {
                 </Link>
               ))}
             </div>
-            <div className="hidden lg:flex lg:flex-1 lg:justify-end">
+            <div className="hidden lg:flex lg:flex-1 lg:justify-end lg:items-center lg:gap-4">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                className="inline-flex items-center justify-center rounded-lg p-2 text-gray-300 bg-gray-800/80 hover:bg-gray-700 border border-gray-700 transition"
+              >
+                {isDark ? (
+                  <SunIcon className="h-5 w-5 text-amber-400" />
+                ) : (
+                  <MoonIcon className="h-5 w-5 text-indigo-300" />
+                )}
+              </button>
               <Link
                 to="/login"
                 className="text-sm font-semibold leading-6 text-white"

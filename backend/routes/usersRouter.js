@@ -4,6 +4,7 @@ const {
   login,
   logout,
   userProfile,
+  updateUserProfile,
   checkAuth,
 } = require("../controllers/usersController");
 const isAuthenticated = require("../middlewares/isAuthenticated");
@@ -14,6 +15,7 @@ usersRouter.post("/register", register);
 usersRouter.post("/login", login);
 usersRouter.post("/logout", logout);
 usersRouter.get("/profile", isAuthenticated, userProfile);
+usersRouter.put("/profile", isAuthenticated, updateUserProfile);
 usersRouter.get("/auth/check", isAuthenticated, checkAuth);
 
 module.exports = usersRouter;

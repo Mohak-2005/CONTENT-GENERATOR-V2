@@ -105,20 +105,113 @@ const logout = asyncHandler(async (req, res) => {
   res.status(200).json({ message: "Logged out successfully" });
 });
 
+const maskApiKey = (key) => {
+  if (!key || typeof key !== "string") return "";
+  const trimmed = key.trim();
+  if (trimmed.length <= 8) return "****";
+  return `${trimmed.slice(0, 5)}...${trimmed.slice(-4)}`;
+};
+
+const sanitizeUser = (userDoc) => {
+  const userObj = userDoc.toObject ? userDoc.toObject() : { ...userDoc };
+  const rawKey = userObj.customApiKey || "";
+  delete userObj.password;
+  delete userObj.customApiKey;
+  return {
+    ...userObj,
+    hasCustomApiKey: Boolean(rawKey),
+    apiKeyPreview: maskApiKey(rawKey),
+  };
+};
+
 //* == User Profile Controller ==
 const userProfile = asyncHandler(async (req, res) => {
-  console.log(req.user);
-  const user = await User.findById(req?.user?.id).select("-password").populate("payments").populate("history");
+  const user = await User.findById(req?.user?.id)
+    .select("-password")
+    .populate("payments")
+    .populate("history");
 
   if (user) {
     res.status(200).json({
       status: "success",
-      user,
+      user: sanitizeUser(user),
     });
   } else {
     res.status(404);
     throw new Error("user not found");
   }
+});
+
+//* == Update User Profile & API Key Settings ==
+const updateUserProfile = asyncHandler(async (req, res) => {
+  const {
+    username,
+    email,
+    contactNumber,
+    bio,
+    profilePhoto,
+    aiProvider,
+    customApiKey,
+    clearApiKey,
+  } = req.body;
+
+  const user = await User.findById(req?.user?.id);
+  if (!user) {
+    res.status(404);
+    throw new Error("User not found");
+  }
+
+  if (email && email.trim() !== user.email) {
+    const emailTaken = await User.findOne({
+      email: email.trim(),
+      _id: { $ne: user._id },
+    });
+    if (emailTaken) {
+      res.status(400);
+      throw new Error("Email is already in use by another account");
+    }
+    user.email = email.trim();
+  }
+
+  if (typeof username === "string" && username.trim()) {
+    user.username = username.trim();
+  }
+  if (typeof contactNumber === "string") {
+    user.contactNumber = contactNumber.trim();
+  }
+  if (typeof bio === "string") {
+    user.bio = bio.trim();
+  }
+  if (typeof profilePhoto === "string") {
+    if (profilePhoto === "" || profilePhoto.startsWith("data:image/")) {
+      user.profilePhoto = profilePhoto;
+    } else {
+      res.status(400);
+      throw new Error("Invalid image format for profile photo");
+    }
+  }
+  if (typeof aiProvider === "string" && aiProvider.trim()) {
+    user.aiProvider = aiProvider.trim();
+  }
+
+  if (clearApiKey === true) {
+    user.customApiKey = "";
+  } else if (typeof customApiKey === "string" && customApiKey.trim()) {
+    user.customApiKey = customApiKey.trim();
+  }
+
+  await user.save();
+
+  const updatedUser = await User.findById(user._id)
+    .select("-password")
+    .populate("payments")
+    .populate("history");
+
+  res.status(200).json({
+    status: "success",
+    message: "Settings updated successfully",
+    user: sanitizeUser(updatedUser),
+  });
 });
 
 //* == Controller to check user authentication status ==
@@ -137,4 +230,4 @@ const checkAuth = asyncHandler(async(req, res)=>{
 
 });
 
-module.exports = { register, login, logout, userProfile, checkAuth, };
+module.exports = { register, login, logout, userProfile, updateUserProfile, checkAuth };

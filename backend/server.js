@@ -103,10 +103,10 @@ cron.schedule("0 0 1 * *", async () => {
 //* ---------------- Middleware ----------------
 
 // Parse JSON payload
-app.use(express.json());
+app.use(express.json({ limit: "5mb" }));
 
 // Parse form data
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: "5mb" }));
 
 // Parse cookies
 app.use(cookieParser());

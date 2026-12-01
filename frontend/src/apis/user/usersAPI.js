@@ -58,7 +58,19 @@ export const logoutAPI = async () => {
 export const getUserProfileAPI = async () => {
   const response = await axios.get(
     "http://localhost:5000/api/v1/users/profile",
+    {
+      withCredentials: true,
+    },
+  );
+  return response?.data;
+};
 
+//=======Update User Profile & API Key Settings=====
+
+export const updateUserProfileAPI = async (profileData) => {
+  const response = await axios.put(
+    "http://localhost:5000/api/v1/users/profile",
+    profileData,
     {
       withCredentials: true,
     },

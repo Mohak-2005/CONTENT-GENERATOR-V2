@@ -1,7 +1,11 @@
 import HomeFeatures from "./HomeFeatures";
+import HomeReviews from "./HomeReviews";
 import FreeTrial from "./FreeTrial";
+import HomeFooter from "./HomeFooter";
 import ai from "../../assets/ai.png";
+import falconLogo from "../../assets/falcon-logo.png";
 import { Link } from "react-router-dom";
+
 export default function Home() {
   return (
     <>
@@ -9,10 +13,10 @@ export default function Home() {
         <div className="relative isolate overflow-hidden pt-14">
           <img
             src={ai}
-            alt=" ai"
+            alt="Falcon AI Blog Generator background"
             className="absolute inset-0 -z-10 h-full w-full object-cover"
           />
-          <div className="absolute inset-0 -z-10 bg-black bg-opacity-90"></div>
+          <div className="absolute inset-0 -z-10 bg-black bg-opacity-85"></div>
           <div
             className="absolute inset-x-0 -top-40 -z-10 transform-gpu overflow-hidden blur-3xl sm:-top-80"
             aria-hidden="true"
@@ -25,37 +29,34 @@ export default function Home() {
               }}
             />
           </div>
-          <div className="mx-auto max-w-2xl py-32 sm:py-48 lg:py-56">
-            <div className="hidden sm:mb-8 sm:flex sm:justify-center">
-              <div className="relative rounded-full px-3 py-1 text-sm leading-6 text-gray-400 ring-1 ring-white/10 hover:ring-white/20">
-                Announcing Falcon AI Content Generator full release{" "}
-                <a href="#" className="font-semibold text-white">
-                  <span className="absolute inset-0" aria-hidden="true" />
-                  Read more <span aria-hidden="true">&rarr;</span>
-                </a>
-              </div>
-            </div>
-            <div className="text-center">
+          <div className="mx-auto max-w-3xl py-28 sm:py-40 lg:py-48 px-4">
+            <div className="text-center animate-fade-in-up">
+              <img
+                src={falconLogo}
+                alt="Falcon AI Blog Generator Logo"
+                className="h-24 w-24 rounded-full object-cover mx-auto mb-6 ring-2 ring-amber-400/70 shadow-lg animate-float-slow"
+              />
               <h1 className="text-4xl font-bold tracking-tight text-white sm:text-6xl">
-                Falcon AI Content Generator
+                Falcon AI Blog Generator
               </h1>
-              <p className="mt-6 text-lg leading-8 text-gray-300">
-                Falcon is a content generator that uses AI to generate content
-                for you. It is a tool that helps you generate content for your
-                blog, website, or social media.
+              <p className="mt-6 text-lg leading-8 text-gray-300 animate-fade-in-up-delayed">
+                Falcon AI Blog Generator uses AI to craft structured, engaging
+                blog posts for your website, publication, or social media with
+                custom prompts, tones, and word limits.
               </p>
+
               <div className="mt-10 flex items-center justify-center gap-x-6">
                 <Link
-                  to="free-plan"
-                  className="rounded-md bg-indigo-500 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+                  to="/free-plan"
+                  className="rounded-md bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-400 hover:scale-105 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                 >
                   Start 3 Day Free Trial
                 </Link>
                 <Link
-                  to="free-plan"
-                  className="text-sm font-semibold leading-6 text-white"
+                  to="/documentation"
+                  className="text-sm font-semibold leading-6 text-white hover:text-indigo-300 transition"
                 >
-                  Learn more <span aria-hidden="true">→</span>
+                  Learn more <span aria-hidden="true">&rarr;</span>
                 </Link>
               </div>
             </div>
@@ -74,10 +75,18 @@ export default function Home() {
           </div>
         </div>
       </div>
+
       {/* Homepage features */}
       <HomeFeatures />
+
+      {/* Sliding creator reviews */}
+      <HomeReviews />
+
       {/* Homepage CTA */}
       <FreeTrial />
+
+      {/* Bottom Footer */}
+      <HomeFooter />
     </>
   );
 }

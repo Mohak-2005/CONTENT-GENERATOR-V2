@@ -18,6 +18,42 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
 
+    contactNumber: {
+      type: String,
+      default: "",
+    },
+
+    bio: {
+      type: String,
+      default: "",
+    },
+
+    profilePhoto: {
+      type: String,
+      default: "",
+    },
+
+    customApiKey: {
+      type: String,
+      default: "",
+    },
+
+    aiProvider: {
+      type: String,
+      enum: [
+        "auto",
+        "openai",
+        "gemini",
+        "groq",
+        "openrouter",
+        "anthropic",
+        "perplexity",
+        "huggingface",
+        "pollinations",
+      ],
+      default: "auto",
+    },
+
     trialPeriod : {
         type : Number,
         default : 3, //* 3 days default period

@@ -1,17 +1,51 @@
 import axios from "axios";
 
-//=======Generate Content=====
+//=======Generate or Regenerate Content=====
 
-export const generateContentAPI = async (userPrompt) => {
+export const generateContentAPI = async (payload) => {
+  const body =
+    typeof payload === "string"
+      ? { prompt: payload }
+      : {
+          prompt: payload?.prompt || "",
+          title: payload?.title,
+          contentId: payload?.contentId,
+          previousContent: payload?.previousContent,
+          changeInstructions: payload?.changeInstructions,
+        };
+
   const response = await axios.post(
     "http://localhost:5000/api/v1/openai/generate",
-    {
-      prompt: userPrompt,
-    },
+    body,
     {
       withCredentials: true,
     }
   );
-  // Return the actual generated string (response.data.data) instead of the whole {status, data} object
-  return response?.data?.data || "";
+
+  return {
+    content: response?.data?.data || "",
+    contentId: response?.data?.contentId || null,
+    title: response?.data?.title || "",
+  };
+};
+
+//=======Save Manually Edited Content or Custom Name=====
+
+export const updateGeneratedContentAPI = async ({
+  contentId,
+  content,
+  title,
+}) => {
+  const payload = {};
+  if (typeof content === "string") payload.content = content;
+  if (typeof title === "string") payload.title = title;
+
+  const response = await axios.put(
+    `http://localhost:5000/api/v1/openai/content/${contentId}`,
+    payload,
+    {
+      withCredentials: true,
+    }
+  );
+  return response?.data;
 };

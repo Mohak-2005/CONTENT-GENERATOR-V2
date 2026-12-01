@@ -1,197 +1,244 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { getUserProfileAPI } from "../../apis/user/usersAPI";
+import React, { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  HomeIcon,
+  ClockIcon,
+  Cog6ToothIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ArrowRightOnRectangleIcon,
+  PlusIcon,
+} from "@heroicons/react/24/outline";
+import { getUserProfileAPI, logoutAPI } from "../../apis/user/usersAPI";
+import { useAuth } from "../../AuthContext/AuthContext";
 import StatusMessage from "../Alert/StatusMessage";
+import DashboardOverview from "./DashboardOverview";
+import DashboardHistory from "./DashboardHistory";
+import DashboardSettings from "./DashboardSettings";
+
+const VALID_TABS = new Set(["overview", "history", "settings"]);
 
 const Dashboard = () => {
-  //get the user profile
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState(
+    VALID_TABS.has(initialTab) ? initialTab : "overview"
+  );
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
+
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const tabParam = searchParams.get("tab");
+    if (tabParam && VALID_TABS.has(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  const handleTabChange = (tabId) => {
+    setActiveTab(tabId);
+    setSearchParams(tabId === "overview" ? {} : { tab: tabId });
+  };
+
+  const logoutMutation = useMutation({ mutationFn: logoutAPI });
+
+  const handleLogout = async () => {
+    try {
+      await logoutMutation.mutateAsync();
+    } catch (e) {
+      // ignore errors, still logout
+    } finally {
+      logout();
+      queryClient.clear();
+      navigate("/login");
+    }
+  };
+
   const { isLoading, isError, data, error } = useQuery({
     queryFn: getUserProfileAPI,
     queryKey: ["profile"],
   });
 
-  //dsiplay loading
   if (isLoading) {
     return <StatusMessage type="loading" message="Loading please wait..." />;
   }
 
-  //check for error
-  else if (isError) {
+  if (isError) {
     return (
       <StatusMessage type="error" message={error?.response?.data?.message} />
     );
-  } else {
-    return (
-      <div className="mx-auto p-4 pt-24 bg-gray-900 min-h-screen w-screen">
-        <h1 className="text-4xl font-bold text-center mb-8 text-blue-500">
-          User Dashboard
-        </h1>
+  }
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Profile Section */}
-          <div className="mb-6 bg-white p-4 shadow rounded-lg">
-            <h2 className="text-xl font-semibold mb-4">Profile Information</h2>
-            <div>
-              <div className="mb-4">
-                <label
-                  className="block text-gray-700 text-sm font-bold mb-2"
-                  htmlFor="username"
-                >
-                  Name
-                </label>
-                <p
-                  className="border rounded w-full py-2 px-3 text-gray-700 leading-tight"
-                  id="username"
-                >
-                  {data?.user?.username}
-                </p>
-              </div>
-              <div className="mb-4">
-                <label
-                  className="block text-gray-700 text-sm font-bold mb-2"
-                  htmlFor="email"
-                >
-                  Email
-                </label>
-                <p
-                  className="border rounded w-full py-2 px-3 text-gray-700 leading-tight"
-                  id="email"
-                >
-                  {data?.user?.email}
-                </p>
-              </div>
-            </div>
-          </div>
+  const user = data?.user || {};
+  const historyList = user?.history ? [...user.history].reverse() : [];
 
-          {/* Credit Usage Section */}
-          <div className="mb-6 bg-white p-4 shadow rounded-lg">
-            <h2 className="text-xl font-semibold mb-4">Credit Usage</h2>
-            <div>
-              <p className="mb-4">
-                Monthly Credit: {data?.user?.monthlyRequestCount}
-              </p>
-              <p className="mb-4">Credit Used: {data?.user?.apiRequestCount}</p>
-              <p className="mb-4">
-                Credit Remaining:{" "}
-                {data?.user?.monthlyRequestCount - data?.user?.apiRequestCount}
-              </p>
-              <p className="mb-4">
-                Next Billing Date:{" "}
-                {data?.user?.nextBillingDate
-                  ? data?.user?.nextBillingDate
-                  : "No Billing date"}
-              </p>
-            </div>
-          </div>
+  const tabs = [
+    { id: "overview", label: "Overview", icon: HomeIcon },
+    { id: "history", label: "View History", icon: ClockIcon },
+  ];
 
-          {/* Payment and Plans Section */}
-          <div className="mb-6 bg-white p-4 shadow rounded-lg">
-            <h2 className="text-xl font-semibold mb-4">Payment & Plans</h2>
-            <div>
-              <p className="mb-4">
-                Current Plan: {data?.user?.subscriptionPlan}
-              </p>
-              {data?.user?.subscriptionPlan === "Trial" && (
-                <p className="border mb-2 rounded w-full py-2 px-3 text-gray-700 leading-tight">
-                  Trial: 1000 monthly request
-                </p>
+  return (
+    <div className="min-h-[calc(100vh-4rem)] bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white flex flex-col md:flex-row transition-colors">
+      {/* Flush Left-Corner Collapsible Sidebar */}
+      <aside
+        className={`w-full shrink-0 bg-white dark:bg-gray-900 border-b md:border-b-0 md:border-r border-gray-200 dark:border-gray-800 transition-all duration-200 ${
+          isSidebarExpanded ? "md:w-60" : "md:w-16"
+        }`}
+      >
+        <div className="p-3 md:h-[calc(100vh-4rem)] md:sticky md:top-0 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            {/* Collapse Toggle Row */}
+            <div
+              className={`flex items-center pb-2 border-b border-gray-200 dark:border-gray-800 ${
+                isSidebarExpanded ? "justify-between px-1" : "justify-center"
+              }`}
+            >
+              {isSidebarExpanded && (
+                <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Menu
+                </span>
               )}
-
-              {data?.user?.subscriptionPlan === "Free" && (
-                <p className="border mb-2 rounded w-full py-2 px-3 text-gray-700 leading-tight">
-                  Free: 5 monthly request
-                </p>
-              )}
-              {data?.user?.subscriptionPlan === "Basic" && (
-                <p className="border mb-2 rounded w-full py-2 px-3 text-gray-700 leading-tight">
-                  Basic: 50 monthly request
-                </p>
-              )}
-              {data?.user?.subscriptionPlan === "Premium" && (
-                <p className="border mb-2 rounded w-full py-2 px-3 text-gray-700 leading-tight">
-                  Premium: 100 monthly request
-                </p>
-              )}
-              <Link
-                to="/plans"
-                className=" py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-r from-purple-500 to-blue-500 hover:from-indigo-600 hover:to-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              <button
+                type="button"
+                onClick={() => setIsSidebarExpanded((prev) => !prev)}
+                title={isSidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+                aria-label={
+                  isSidebarExpanded ? "Collapse sidebar" : "Expand sidebar"
+                }
+                className="p-1.5 rounded-lg text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 transition shrink-0"
               >
-                Upgrade Plan
-              </Link>
-            </div>
-          </div>
-
-          {/* Trial Information Section */}
-          <div className="mb-6 bg-white p-4 shadow rounded-lg">
-            <h2 className="text-xl font-semibold mb-4">Trial Information</h2>
-            <div>
-              <p className="mb-4">
-                Trial Status:{" "}
-                {data?.user?.trialActive ? (
-                  <span className="text-green-500">Active</span>
+                {isSidebarExpanded ? (
+                  <ChevronLeftIcon className="h-4 w-4" />
                 ) : (
-                  <span className="text-yellow-600">Inactive</span>
+                  <ChevronRightIcon className="h-4 w-4" />
                 )}
-              </p>
-              <p className="mb-4">
-                Expires on: {new Date(data?.user?.trialExpires).toDateString()}
-              </p>
-              <Link
-                to="/plans"
-                className=" py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-r from-purple-500 to-blue-500 hover:from-indigo-600 hover:to-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-              >
-                Upgrade to Premium
-              </Link>
+              </button>
             </div>
+
+            {/* Vertical Tabs */}
+            <nav
+              className="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible"
+              aria-label="Dashboard vertical tabs"
+            >
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    title={tab.label}
+                    aria-label={tab.label}
+                    onClick={() => handleTabChange(tab.id)}
+                    className={`flex items-center gap-3 rounded-lg text-sm font-medium transition shrink-0 ${
+                      isSidebarExpanded
+                        ? "md:w-full px-3 py-2.5"
+                        : "md:w-full justify-center p-2.5"
+                    } ${
+                      isActive
+                        ? "bg-indigo-50 dark:bg-gray-800 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40"
+                        : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white border border-transparent"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-5 w-5 shrink-0 ${
+                        isActive
+                          ? "text-indigo-600 dark:text-indigo-400"
+                          : "text-gray-500 dark:text-gray-400"
+                      }`}
+                    />
+                    {isSidebarExpanded && <span>{tab.label}</span>}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          {/* History Section */}
-          <div className="mb-6 bg-white p-4 shadow rounded-lg col-span-1 md:col-span-2">
-            <h2 className="text-2xl font-bold text-gray-800 mb-5">
-              Payment History
-            </h2>
-            {data?.user?.payments?.length > 0 ? (
-              <ul className="divide-y divide-gray-200">
-                {/* Example History Item */}
-                {data?.user?.payments?.map((payment) => {
-                  return (
-                    <li className="py-4 hover:bg-gray-50 transition duration-150 ease-in-out">
-                      <div className="flex flex-col sm:flex-row justify-between">
-                        <div className="mb-2 sm:mb-0">
-                          <p className="text-sm font-medium text-indigo-600">
-                            {payment?.subscriptionPlan}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            {new Date(payment?.createdAt).toDateString()}
-                          </p>
-                        </div>
-                        <div className="flex items-center">
-                          <p
-                            className={`text-sm fonrt-semibold ${
-                              payment?.status === "succeeded"
-                                ? "text-green-500"
-                                : "text-organge-500"
-                            }`}
-                          >
-                            {payment?.status}
-                          </p>
-                          <p className="text-sm text-gray-700 ml-4">
-                            $ {payment?.amount}
-                          </p>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <h1>No Payment History</h1>
-            )}
+          {/* Bottom Settings + Logout side-by-side */}
+          <div
+            className={`pt-3 border-t border-gray-200 dark:border-gray-800 flex items-center gap-2 ${
+              isSidebarExpanded ? "flex-row" : "flex-col"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => handleTabChange("settings")}
+              title="Settings"
+              aria-label="Settings"
+              className={`flex items-center gap-2.5 rounded-lg text-sm font-medium transition ${
+                isSidebarExpanded ? "flex-1 px-3 py-2" : "w-full justify-center p-2.5"
+              } ${
+                activeTab === "settings"
+                  ? "bg-indigo-50 dark:bg-gray-800 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40"
+                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white border border-transparent"
+              }`}
+            >
+              <Cog6ToothIcon
+                className={`h-5 w-5 shrink-0 ${
+                  activeTab === "settings"
+                    ? "text-indigo-600 dark:text-indigo-400"
+                    : "text-gray-500 dark:text-gray-400"
+                }`}
+              />
+              {isSidebarExpanded && <span>Settings</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Logout"
+              aria-label="Logout"
+              className={`flex items-center justify-center rounded-lg text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-600 dark:hover:text-red-400 border border-gray-200 dark:border-gray-800 transition shrink-0 ${
+                isSidebarExpanded ? "p-2" : "w-full p-2.5"
+              }`}
+            >
+              <ArrowRightOnRectangleIcon className="h-5 w-5 shrink-0" />
+            </button>
           </div>
         </div>
-      </div>
-    );
-  }
+      </aside>
+
+      {/* Main Content Area */}
+      <main className="flex-1 min-w-0 p-5 sm:p-6 lg:p-8">
+        <div className="max-w-6xl mx-auto space-y-6">
+          <div className="bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl px-6 py-4 shadow-sm flex items-center justify-between gap-4">
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
+              {activeTab === "overview" && "Overview"}
+              {activeTab === "history" && "View History"}
+              {activeTab === "settings" && "Settings"}
+            </h1>
+
+            {activeTab === "overview" && (
+              <Link
+                to="/generate-content"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-indigo-500 hover:bg-indigo-400 transition shadow-sm"
+              >
+                <PlusIcon className="h-4 w-4" />
+                Generate Content
+              </Link>
+            )}
+          </div>
+
+          {activeTab === "overview" && (
+            <DashboardOverview
+              user={user}
+              historyList={historyList}
+              onSwitchTab={handleTabChange}
+            />
+          )}
+
+          {activeTab === "history" && (
+            <DashboardHistory historyList={historyList} user={user} />
+          )}
+
+          {activeTab === "settings" && <DashboardSettings user={user} />}
+        </div>
+      </main>
+    </div>
+  );
 };
 
 export default Dashboard;
