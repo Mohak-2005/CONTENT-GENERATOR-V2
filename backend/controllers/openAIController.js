@@ -58,8 +58,9 @@ const generateWithOpenAICompatible = async ({
       if (text) return text;
     } catch (err) {
       lastError = err;
-      // Stop immediately on auth errors so we don't retry bad keys
-      if (err?.status === 401 || err?.status === 403) {
+      // Stop immediately on auth/billing errors so we don't mask them with fallback errors
+      const status = err?.status || err?.response?.status;
+      if (status === 401 || status === 402 || status === 403) {
         throw err;
       }
     }
@@ -83,7 +84,8 @@ const generateWithGemini = async (apiKey, fullPrompt) => {
       if (text) return text;
     } catch (err) {
       lastError = err;
-      if (err?.status === 401 || err?.status === 403) {
+      const status = err?.status || err?.response?.status;
+      if (status === 401 || status === 402 || status === 403) {
         throw err;
       }
     }
@@ -116,7 +118,8 @@ const generateWithGroq = async (apiKey, fullPrompt) => {
       if (text) return text;
     } catch (err) {
       lastError = err;
-      if (err?.status === 401 || err?.status === 403) {
+      const status = err?.status || err?.response?.status;
+      if (status === 401 || status === 402 || status === 403) {
         throw err;
       }
     }
@@ -129,6 +132,7 @@ const generateWithGroq = async (apiKey, fullPrompt) => {
  */
 const generateWithAnthropic = async (apiKey, fullPrompt) => {
   const models = [
+    "claude-sonnet-4-20250514",
     "claude-3-5-sonnet-latest",
     "claude-3-5-haiku-latest",
     "claude-3-haiku-20240307",
@@ -156,7 +160,8 @@ const generateWithAnthropic = async (apiKey, fullPrompt) => {
       if (text) return text;
     } catch (err) {
       lastError = err;
-      if (err?.response?.status === 401 || err?.response?.status === 403) {
+      const status = err?.status || err?.response?.status;
+      if (status === 401 || status === 402 || status === 403) {
         throw err;
       }
     }
@@ -177,9 +182,13 @@ const generateByProvider = async (provider, apiKey, fullPrompt) => {
       return generateWithOpenAICompatible({
         apiKey,
         baseURL: "https://openrouter.ai/api/v1",
+        defaultHeaders: {
+          "X-Title": "Falcon AI Blog Generator",
+        },
         models: [
           "openai/gpt-4o-mini",
-          "meta-llama/llama-3.1-8b-instruct:free",
+          "meta-llama/llama-3.3-70b-instruct:free",
+          "google/gemma-3-4b-it:free",
         ],
         fullPrompt,
       });
@@ -198,14 +207,15 @@ const generateByProvider = async (provider, apiKey, fullPrompt) => {
         baseURL: "https://router.huggingface.co/v1",
         models: [
           "meta-llama/Llama-3.1-8B-Instruct",
-          "Qwen/Qwen2.5-7B-Instruct",
+          "Qwen/Qwen3.5-9B",
+          "google/gemma-3-4b-it",
         ],
         fullPrompt,
       });
     case "openai":
       return generateWithOpenAICompatible({
         apiKey,
-        models: ["gpt-4o-mini", "gpt-3.5-turbo"],
+        models: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-3.5-turbo"],
         fullPrompt,
       });
     case "pollinations":
@@ -318,8 +328,9 @@ const openAIController = asyncHandler(async (req, res) => {
       data: content,
     });
   } catch (error) {
+    const rawError = error?.response?.data?.error;
     const errMsg =
-      error?.response?.data?.error?.message ||
+      (typeof rawError === "string" ? rawError : rawError?.message) ||
       error?.response?.data?.message ||
       error?.message ||
       "Something went wrong generating content";
