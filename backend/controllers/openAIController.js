@@ -302,47 +302,50 @@ const generateByProvider = async (provider, apiKey, fullPrompt) => {
  * 2) Server .env keys (OPENAI_API_KEY / GEMINI_API_KEY / GROQ_API_KEY / HF_API_TOKEN)
  * 3) Free Pollinations.ai fallback
  */
-const resolveGenerationConfig = (userFound) => {
+const SERVER_PROVIDER_ENV_VARS = [
+  { envVar: "OPENAI_API_KEY", defaultProvider: "openai" },
+  { envVar: "GEMINI_API_KEY", defaultProvider: "gemini" },
+  { envVar: "GROQ_API_KEY", defaultProvider: "groq" },
+  { envVar: "OPENROUTER_API_KEY", defaultProvider: "openrouter" },
+  { envVar: "ANTHROPIC_API_KEY", defaultProvider: "anthropic" },
+  { envVar: "PERPLEXITY_API_KEY", defaultProvider: "perplexity" },
+  { envVar: "HF_API_TOKEN", defaultProvider: "huggingface" },
+];
+
+/**
+ * Resolves ordered candidate configs to try:
+ * 1) User's saved custom API key from Settings (exclusively used when set)
+ * 2) Configured server env keys (OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY, PERPLEXITY_API_KEY, HF_API_TOKEN)
+ * 3) Free Pollinations.ai fallback when no keys are configured
+ */
+const resolveGenerationConfigs = (userFound) => {
   if (userFound?.aiProvider === "pollinations") {
-    return { provider: "pollinations", apiKey: "", keySource: "pollinations" };
+    return [{ provider: "pollinations", apiKey: "", keySource: "pollinations" }];
   }
 
   if (userFound?.customApiKey?.trim()) {
     const apiKey = userFound.customApiKey.trim();
     const provider = detectProviderFromKey(apiKey, userFound.aiProvider);
-    return { provider, apiKey, keySource: "settings" };
+    return [{ provider, apiKey, keySource: "settings" }];
   }
 
-  if (process.env.OPENAI_API_KEY?.trim()) {
-    return {
-      provider: "openai",
-      apiKey: process.env.OPENAI_API_KEY.trim(),
-      keySource: "env",
-    };
-  }
-  if (process.env.GEMINI_API_KEY?.trim()) {
-    return {
-      provider: "gemini",
-      apiKey: process.env.GEMINI_API_KEY.trim(),
-      keySource: "env",
-    };
-  }
-  if (process.env.GROQ_API_KEY?.trim()) {
-    return {
-      provider: "groq",
-      apiKey: process.env.GROQ_API_KEY.trim(),
-      keySource: "env",
-    };
-  }
-  if (process.env.HF_API_TOKEN?.trim()) {
-    return {
-      provider: "huggingface",
-      apiKey: process.env.HF_API_TOKEN.trim(),
-      keySource: "env",
-    };
+  const envConfigs = [];
+  for (const { envVar, defaultProvider } of SERVER_PROVIDER_ENV_VARS) {
+    const rawKey = process.env[envVar]?.trim();
+    if (rawKey) {
+      envConfigs.push({
+        provider: detectProviderFromKey(rawKey, defaultProvider),
+        apiKey: rawKey,
+        keySource: `env:${envVar}`,
+      });
+    }
   }
 
-  return { provider: "pollinations", apiKey: "", keySource: "pollinations" };
+  if (envConfigs.length > 0) {
+    return envConfigs;
+  }
+
+  return [{ provider: "pollinations", apiKey: "", keySource: "pollinations" }];
 };
 
 // Content Generation Controller
@@ -364,16 +367,29 @@ const openAIController = asyncHandler(async (req, res) => {
       ? await User.findById(req.user._id)
       : null;
 
-    const { provider, apiKey, keySource } = resolveGenerationConfig(userFound);
-    activeProvider = provider;
-    activeKeySource = keySource;
+    const configs = resolveGenerationConfigs(userFound);
 
     const fullPrompt =
       changeInstructions && previousContent
         ? `Here is an existing blog post:\n\n${previousContent}\n\nPlease rewrite and regenerate this blog post applying the following requested changes: ${changeInstructions}. Return the complete updated blog post in clean Markdown format.`
         : `Write a professional blog post based on the following instructions: ${prompt}. Include a clear Title, Introduction, Main Content, and Conclusion in Markdown format.`;
 
-    const content = await generateByProvider(provider, apiKey, fullPrompt);
+    let content = "";
+    let lastError = null;
+    for (const cfg of configs) {
+      activeProvider = cfg.provider;
+      activeKeySource = cfg.keySource;
+      try {
+        content = await generateByProvider(cfg.provider, cfg.apiKey, fullPrompt);
+        if (content) break;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    if (!content) {
+      throw lastError || new Error("Failed to generate content");
+    }
 
     let savedContentId = null;
     let savedTitle = typeof title === "string" ? title.trim() : "";
@@ -409,7 +425,7 @@ const openAIController = asyncHandler(async (req, res) => {
 
     res.status(200).json({
       status: "success",
-      provider,
+      provider: activeProvider,
       contentId: savedContentId,
       title: savedTitle,
       data: content,
