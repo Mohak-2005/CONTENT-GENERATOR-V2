@@ -95,6 +95,18 @@ const DashboardSettings = ({ user }) => {
     });
   };
 
+  const handleApiKeyChange = (val) => {
+    setCustomApiKey(val);
+    const trimmed = val.trim();
+    if (trimmed.startsWith("AIza")) setAiProvider("gemini");
+    else if (trimmed.startsWith("gsk_")) setAiProvider("groq");
+    else if (trimmed.startsWith("sk-or-")) setAiProvider("openrouter");
+    else if (trimmed.startsWith("sk-ant-")) setAiProvider("anthropic");
+    else if (trimmed.startsWith("pplx-")) setAiProvider("perplexity");
+    else if (trimmed.startsWith("hf_")) setAiProvider("huggingface");
+    else if (trimmed.startsWith("sk-")) setAiProvider("auto");
+  };
+
   const handleClearApiKey = () => {
     setFeedback(null);
     mutation.mutate({
@@ -350,7 +362,7 @@ const DashboardSettings = ({ user }) => {
               id="settings-apikey"
               type={showApiKey ? "text" : "password"}
               value={customApiKey}
-              onChange={(e) => setCustomApiKey(e.target.value)}
+              onChange={(e) => handleApiKeyChange(e.target.value)}
               placeholder="Paste your API key here..."
               className="w-full pl-3.5 pr-11 py-2.5 rounded-lg bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />

@@ -1,18 +1,23 @@
 const asyncHandler = require("express-async-handler");
 const axios = require("axios");
 const OpenAI = require("openai");
-const Groq = require("groq-sdk");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const ContentHistory = require("../models/ContentHistory");
 const User = require("../models/User");
 
+const NON_CHAT_MODEL_PATTERN =
+  /whisper|tts|dall-e|embedding|moderation|guard|transcribe|realtime|image|audio|sora|orpheus|safeguard/i;
+
+const isAuthOrBillingError = (err) => {
+  const status = err?.status || err?.response?.status;
+  return status === 401 || status === 402 || status === 403;
+};
+
 /**
- * Infers the AI provider from the API key prefix when set to "auto".
+ * Infers the AI provider from unambiguous API key prefixes first,
+ * falling back to preferredProvider when ambiguous (e.g. sk-...).
  */
 const detectProviderFromKey = (apiKey, preferredProvider = "auto") => {
-  if (preferredProvider && preferredProvider !== "auto") {
-    return preferredProvider;
-  }
   const key = (apiKey || "").trim();
   if (key.startsWith("AIza")) return "gemini";
   if (key.startsWith("gsk_")) return "groq";
@@ -20,12 +25,38 @@ const detectProviderFromKey = (apiKey, preferredProvider = "auto") => {
   if (key.startsWith("sk-ant-")) return "anthropic";
   if (key.startsWith("pplx-")) return "perplexity";
   if (key.startsWith("hf_")) return "huggingface";
-  if (key.startsWith("sk-")) return "openai";
+
+  if (preferredProvider && preferredProvider !== "auto") {
+    return preferredProvider;
+  }
   return "openai";
 };
 
 /**
- * Calls an OpenAI-compatible chat completions endpoint with model fallback.
+ * Discovers live chat-capable model IDs from an OpenAI-compatible /models endpoint.
+ */
+const discoverOpenAICompatibleModels = async (client, alreadyTried) => {
+  try {
+    const response = await client.models.list();
+    const list = response?.data || [];
+    return list
+      .map((m) => m?.id)
+      .filter(
+        (id) =>
+          typeof id === "string" &&
+          id.length > 0 &&
+          !alreadyTried.has(id) &&
+          !NON_CHAT_MODEL_PATTERN.test(id)
+      )
+      .slice(0, 6);
+  } catch (e) {
+    return [];
+  }
+};
+
+/**
+ * Calls an OpenAI-compatible chat completions endpoint with model fallback
+ * and automatic model discovery via /models if preferred models fail.
  */
 const generateWithOpenAICompatible = async ({
   apiKey,
@@ -40,91 +71,127 @@ const generateWithOpenAICompatible = async ({
     ...(defaultHeaders ? { defaultHeaders } : {}),
   });
 
-  let lastError;
-  for (const model of models) {
-    try {
-      const completion = await client.chat.completions.create({
-        model,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are an expert blog writer. Format output in clean Markdown with headings and clear sections.",
-          },
-          { role: "user", content: fullPrompt },
-        ],
-      });
-      const text = completion?.choices?.[0]?.message?.content;
-      if (text) return text;
-    } catch (err) {
-      lastError = err;
-      // Stop immediately on auth/billing errors so we don't mask them with fallback errors
-      const status = err?.status || err?.response?.status;
-      if (status === 401 || status === 402 || status === 403) {
-        throw err;
+  const tryModels = async (modelList) => {
+    let lastErr;
+    for (const model of modelList) {
+      try {
+        const completion = await client.chat.completions.create({
+          model,
+          messages: [
+            {
+              role: "system",
+              content:
+                "You are an expert blog writer. Format output in clean Markdown with headings and clear sections.",
+            },
+            { role: "user", content: fullPrompt },
+          ],
+        });
+        const text = completion?.choices?.[0]?.message?.content;
+        if (text) return { text };
+      } catch (err) {
+        lastErr = err;
+        if (isAuthOrBillingError(err)) {
+          throw err;
+        }
       }
     }
+    return { error: lastErr };
+  };
+
+  const firstPass = await tryModels(models);
+  if (firstPass.text) return firstPass.text;
+
+  // Fallback: query /models with this exact API key to find enabled models
+  const discovered = await discoverOpenAICompatibleModels(
+    client,
+    new Set(models)
+  );
+  if (discovered.length > 0) {
+    const secondPass = await tryModels(discovered);
+    if (secondPass.text) return secondPass.text;
+    if (secondPass.error) throw secondPass.error;
   }
-  throw lastError || new Error("Failed to generate content from provider");
+
+  throw firstPass.error || new Error("Failed to generate content from provider");
 };
 
 /**
- * Calls Google Gemini SDK with current Flash model fallbacks.
+ * Calls Google Gemini SDK with Flash fallbacks and /v1beta/models discovery.
  */
 const generateWithGemini = async (apiKey, fullPrompt) => {
   const genAI = new GoogleGenerativeAI(apiKey);
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
-  let lastError;
+  const preferred = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-1.5-flash",
+    "gemini-2.5-pro",
+  ];
 
-  for (const modelName of models) {
-    try {
-      const model = genAI.getGenerativeModel({ model: modelName });
-      const result = await model.generateContent(fullPrompt);
-      const text = result?.response?.text();
-      if (text) return text;
-    } catch (err) {
-      lastError = err;
-      const status = err?.status || err?.response?.status;
-      if (status === 401 || status === 402 || status === 403) {
-        throw err;
+  const tryGeminiModels = async (modelList) => {
+    let lastErr;
+    for (const modelName of modelList) {
+      try {
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const result = await model.generateContent(fullPrompt);
+        const text = result?.response?.text();
+        if (text) return { text };
+      } catch (err) {
+        lastErr = err;
+        if (isAuthOrBillingError(err)) {
+          throw err;
+        }
       }
     }
+    return { error: lastErr };
+  };
+
+  const firstPass = await tryGeminiModels(preferred);
+  if (firstPass.text) return firstPass.text;
+
+  try {
+    const res = await axios.get(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
+        apiKey
+      )}`
+    );
+    const triedSet = new Set(preferred);
+    const discovered = (res?.data?.models || [])
+      .filter(
+        (m) =>
+          m?.supportedGenerationMethods?.includes("generateContent") &&
+          m?.name?.includes("gemini")
+      )
+      .map((m) => m.name.replace(/^models\//, ""))
+      .filter((name) => !triedSet.has(name))
+      .slice(0, 5);
+
+    if (discovered.length > 0) {
+      const secondPass = await tryGeminiModels(discovered);
+      if (secondPass.text) return secondPass.text;
+      if (secondPass.error) throw secondPass.error;
+    }
+  } catch (err) {
+    if (isAuthOrBillingError(err)) throw err;
   }
-  throw lastError || new Error("Failed to generate content with Gemini");
+
+  throw firstPass.error || new Error("Failed to generate content with Gemini");
 };
 
 /**
- * Calls Groq SDK with Llama model fallbacks.
+ * Calls Groq OpenAI-compatible API with model fallback and /models discovery.
  */
 const generateWithGroq = async (apiKey, fullPrompt) => {
-  const groq = new Groq({ apiKey });
-  const models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
-  let lastError;
-
-  for (const model of models) {
-    try {
-      const completion = await groq.chat.completions.create({
-        model,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are an expert blog writer. Format output in clean Markdown with headings and clear sections.",
-          },
-          { role: "user", content: fullPrompt },
-        ],
-      });
-      const text = completion?.choices?.[0]?.message?.content;
-      if (text) return text;
-    } catch (err) {
-      lastError = err;
-      const status = err?.status || err?.response?.status;
-      if (status === 401 || status === 402 || status === 403) {
-        throw err;
-      }
-    }
-  }
-  throw lastError || new Error("Failed to generate content with Groq");
+  return generateWithOpenAICompatible({
+    apiKey,
+    baseURL: "https://api.groq.com/openai/v1",
+    models: [
+      "llama-3.3-70b-versatile",
+      "llama-3.1-8b-instant",
+      "openai/gpt-oss-20b",
+      "qwen/qwen3-32b",
+    ],
+    fullPrompt,
+  });
 };
 
 /**
