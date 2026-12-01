@@ -14,91 +14,93 @@ const openAIRouter = require("./routes/openAIRouter");
 const stripeRouter = require("./routes/stripeRouter");
 const User = require("./models/User");
 
-connectDB();
+if (!process.env.VERCEL) {
+  connectDB();
 
-//* Cron for trial period: runs daily at midnight
-cron.schedule("0 0 * * *", async () => {
-  console.log("Trial period check running...");
-  try {
-    const today = new Date();
+  //* Cron for trial period: runs daily at midnight
+  cron.schedule("0 0 * * *", async () => {
+    console.log("Trial period check running...");
+    try {
+      const today = new Date();
 
-    const updatedUser = await User.updateMany(
-      {
-        trialActive: true,
-        trialExpires: { $lt: today }, // lt means less than
-      },
-      {
-        trialActive: false,
-        subscriptionPlan: "Free",
-        monthlyRequestCount: 0,
-      },
-    );
+      const updatedUser = await User.updateMany(
+        {
+          trialActive: true,
+          trialExpires: { $lt: today }, // lt means less than
+        },
+        {
+          trialActive: false,
+          subscriptionPlan: "Free",
+          monthlyRequestCount: 0,
+        },
+      );
 
-    console.log("Trial users updated:", updatedUser.modifiedCount);
-  } catch (error) {
-    console.error(error);
-  }
-});
+      console.log("Trial users updated:", updatedUser.modifiedCount);
+    } catch (error) {
+      console.error(error);
+    }
+  });
 
-//* Cron for free plan: runs on the 1st of every month at midnight
-cron.schedule("0 0 1 * *", async () => {
-  console.log("Free plan reset running...");
-  try {
-    const today = new Date();
+  //* Cron for free plan: runs on the 1st of every month at midnight
+  cron.schedule("0 0 1 * *", async () => {
+    console.log("Free plan reset running...");
+    try {
+      const today = new Date();
 
-    await User.updateMany(
-      {
-        subscriptionPlan: "Free",
-        nextBillingDate: { $lt: today },
-      },
-      {
-        monthlyRequestCount: 0,
-      },
-    );
-  } catch (error) {
-    console.error(error);
-  }
-});
+      await User.updateMany(
+        {
+          subscriptionPlan: "Free",
+          nextBillingDate: { $lt: today },
+        },
+        {
+          monthlyRequestCount: 0,
+        },
+      );
+    } catch (error) {
+      console.error(error);
+    }
+  });
 
-//* Cron for basic plan: runs on the 1st of every month at midnight
-cron.schedule("0 0 1 * *", async () => {
-  console.log("Basic plan reset running...");
-  try {
-    const today = new Date();
+  //* Cron for basic plan: runs on the 1st of every month at midnight
+  cron.schedule("0 0 1 * *", async () => {
+    console.log("Basic plan reset running...");
+    try {
+      const today = new Date();
 
-    await User.updateMany(
-      {
-        subscriptionPlan: "Basic",
-        nextBillingDate: { $lt: today },
-      },
-      {
-        monthlyRequestCount: 0,
-      },
-    );
-  } catch (error) {
-    console.error(error);
-  }
-});
+      await User.updateMany(
+        {
+          subscriptionPlan: "Basic",
+          nextBillingDate: { $lt: today },
+        },
+        {
+          monthlyRequestCount: 0,
+        },
+      );
+    } catch (error) {
+      console.error(error);
+    }
+  });
 
-//* Cron for premium plan: runs on the 1st of every month at midnight
-cron.schedule("0 0 1 * *", async () => {
-  console.log("Premium plan reset running...");
-  try {
-    const today = new Date();
+  //* Cron for premium plan: runs on the 1st of every month at midnight
+  cron.schedule("0 0 1 * *", async () => {
+    console.log("Premium plan reset running...");
+    try {
+      const today = new Date();
 
-    await User.updateMany(
-      {
-        subscriptionPlan: "Premium",
-        nextBillingDate: { $lt: today },
-      },
-      {
-        monthlyRequestCount: 0,
-      },
-    );
-  } catch (error) {
-    console.error(error);
-  }
-});
+      await User.updateMany(
+        {
+          subscriptionPlan: "Premium",
+          nextBillingDate: { $lt: today },
+        },
+        {
+          monthlyRequestCount: 0,
+        },
+      );
+    } catch (error) {
+      console.error(error);
+    }
+  });
+}
 
 //* ---------------- Middleware ----------------
 
@@ -111,13 +113,34 @@ app.use(express.urlencoded({ extended: true, limit: "5mb" }));
 // Parse cookies
 app.use(cookieParser());
 
-// CORS setup for frontend connection
+// CORS setup for local & production frontend connections
+const allowedOrigins = [
+  "http://localhost:3000",
+  process.env.FRONTEND_URL,
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   }),
 );
+
+// Ensure DB connection is ready on serverless cold starts
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 //* ---------------- Routes ----------------
 
@@ -131,6 +154,10 @@ app.use(errorHandler);
 
 //* ---------------- Start Server ----------------
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+  });
+}
+
+module.exports = app;

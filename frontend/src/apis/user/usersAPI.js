@@ -1,9 +1,11 @@
 import axios from "axios";
+import { API_BASE_URL } from "../apiBaseUrl";
+
 //! =======Registration=====
 
 export const registerAPI = async (userData) => {
   const response = await axios.post(
-    "http://localhost:5000/api/v1/users/register",
+    `${API_BASE_URL}/api/v1/users/register`,
     {
       email: userData?.email,
       password: userData?.password,
@@ -11,7 +13,7 @@ export const registerAPI = async (userData) => {
     },
     {
       withCredentials: true,
-    },
+    }
   );
   return response?.data;
 };
@@ -19,49 +21,43 @@ export const registerAPI = async (userData) => {
 
 export const loginAPI = async (userData) => {
   const response = await axios.post(
-    "http://localhost:5000/api/v1/users/login",
+    `${API_BASE_URL}/api/v1/users/login`,
     {
-      email: userData?.email,   //* (?.) optional chaining in java.
+      email: userData?.email,
       password: userData?.password,
     },
     {
       withCredentials: true,
-    },
+    }
   );
   return response?.data;
 };
 //=======Check auth=====
 
 export const checkUserAuthStatusAPI = async () => {
-  const response = await axios.get(
-    "http://localhost:5000/api/v1/users/auth/check",
-    {
-      withCredentials: true,
-    },
-  );
+  const response = await axios.get(`${API_BASE_URL}/api/v1/users/auth/check`, {
+    withCredentials: true,
+  });
   return response?.data;
 };
 //=======Logout =====
 
 export const logoutAPI = async () => {
   const response = await axios.post(
-    "http://localhost:5000/api/v1/users/logout",
+    `${API_BASE_URL}/api/v1/users/logout`,
     {},
     {
       withCredentials: true,
-    },
+    }
   );
   return response?.data;
 };
-//=======Logout =====
+//=======Profile =====
 
 export const getUserProfileAPI = async () => {
-  const response = await axios.get(
-    "http://localhost:5000/api/v1/users/profile",
-    {
-      withCredentials: true,
-    },
-  );
+  const response = await axios.get(`${API_BASE_URL}/api/v1/users/profile`, {
+    withCredentials: true,
+  });
   return response?.data;
 };
 
@@ -69,11 +65,11 @@ export const getUserProfileAPI = async () => {
 
 export const updateUserProfileAPI = async (profileData) => {
   const response = await axios.put(
-    "http://localhost:5000/api/v1/users/profile",
+    `${API_BASE_URL}/api/v1/users/profile`,
     profileData,
     {
       withCredentials: true,
-    },
+    }
   );
   return response?.data;
 };

@@ -222,7 +222,7 @@ const generateByProvider = async (provider, apiKey, fullPrompt) => {
 /**
  * Resolves which API key and provider to use:
  * 1) User's saved custom API key from Settings
- * 2) Server .env keys (OPENAI_API_KEY / GEMINI_API_KEY / GROQ_API_KEY)
+ * 2) Server .env keys (OPENAI_API_KEY / GEMINI_API_KEY / GROQ_API_KEY / HF_API_TOKEN)
  * 3) Free Pollinations.ai fallback
  */
 const resolveGenerationConfig = (userFound) => {
@@ -244,6 +244,9 @@ const resolveGenerationConfig = (userFound) => {
   }
   if (process.env.GROQ_API_KEY?.trim()) {
     return { provider: "groq", apiKey: process.env.GROQ_API_KEY.trim() };
+  }
+  if (process.env.HF_API_TOKEN?.trim()) {
+    return { provider: "huggingface", apiKey: process.env.HF_API_TOKEN.trim() };
   }
 
   return { provider: "pollinations", apiKey: "" };

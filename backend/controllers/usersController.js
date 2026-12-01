@@ -82,10 +82,13 @@ const login = asyncHandler(async (req, res) => {
 
   //* set the token into cookie
 
+  const isProd =
+    process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+
   res.cookie("token", token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    secure: isProd,
+    sameSite: process.env.CROSS_SITE_COOKIES === "true" ? "none" : "lax",
     maxAge: 24 * 60 * 60 * 1000, // 1day only
   });
 

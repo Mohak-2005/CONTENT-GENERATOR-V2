@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE_URL } from "../apiBaseUrl";
 
 //=======Generate or Regenerate Content=====
 
@@ -15,7 +16,7 @@ export const generateContentAPI = async (payload) => {
         };
 
   const response = await axios.post(
-    "http://localhost:5000/api/v1/openai/generate",
+    `${API_BASE_URL}/api/v1/openai/generate`,
     body,
     {
       withCredentials: true,
@@ -41,7 +42,7 @@ export const updateGeneratedContentAPI = async ({
   if (typeof title === "string") payload.title = title;
 
   const response = await axios.put(
-    `http://localhost:5000/api/v1/openai/content/${contentId}`,
+    `${API_BASE_URL}/api/v1/openai/content/${contentId}`,
     payload,
     {
       withCredentials: true,
