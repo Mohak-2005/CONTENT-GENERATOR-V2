@@ -46,7 +46,7 @@ const Login = () => {
       queryClient.invalidateQueries({ queryKey: ["checkAuth"] });
       navigate("/dashboard"); // ✅ navigate directly here, don't rely on top useEffect
     }
-  }, [mutation.isSuccess, navigate]);
+  }, [mutation.isSuccess, navigate, login, queryClient]);
 
   // Show nothing while checking existing session
   if (isLoading) {

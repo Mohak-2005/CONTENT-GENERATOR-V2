@@ -93,14 +93,20 @@ export default function PublicNavbar() {
             <div className="fixed inset-0 z-50" />
             <Dialog.Panel className="fixed inset-y-0 right-0 z-50 w-full overflow-y-auto bg-gray-900 px-6 py-6 sm:max-w-sm sm:ring-1 sm:ring-white/10">
               <div className="flex items-center justify-between">
-                <a href="#" className="-m-1.5 p-1.5">
-                  <span className="sr-only">Your Company</span>
+                <Link
+                  to="/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="-m-1.5 p-1.5 flex items-center gap-2 text-white"
+                >
                   <img
-                    className="h-8 w-auto"
-                    src="https://tailwindui.com/img/logos/mark.svg?color=indigo&shade=500"
-                    alt=""
+                    className="h-8 w-8 rounded-full object-cover"
+                    src={falconLogo}
+                    alt="Falcon AI Blog Generator"
                   />
-                </a>
+                  <span className="font-semibold text-sm">
+                    Falcon AI Blog Generator
+                  </span>
+                </Link>
                 <button
                   type="button"
                   className="-m-2.5 rounded-md p-2.5 text-gray-400"

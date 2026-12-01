@@ -1,6 +1,5 @@
 import React from "react";
-import { useParams, useSearchParams } from "react-router-dom";
-import { Link } from "react-router-dom";
+import { useSearchParams, Link } from "react-router-dom";
 import { FaCheckCircle, FaTimesCircle, FaSpinner } from "react-icons/fa";
 import { useQuery } from "@tanstack/react-query";
 import { verifyPaymentAPI } from "../../apis/stripePayment/stripePayment";
@@ -11,7 +10,7 @@ const PaymentSuccess = () => {
   const paymentIntentID = searchParams.get("payment_intent");
   //UseQuery
 
-  const { isLoading, isError, data, isPending, isSuccess } = useQuery({
+  const { isLoading, isError, data } = useQuery({
     queryFn: () => verifyPaymentAPI(paymentIntentID),
   });
   console.log(data);
